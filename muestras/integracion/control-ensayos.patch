@@ -193,7 +193,7 @@ index 084bf03..bf80a22 100644
 +.prop .utbl input{max-width:84px}
 +.dlg-body .prop{margin-top:10px}
 diff --git a/control-ensayos/app.js b/control-ensayos/app.js
-index 3ac3c7e..5036631 100644
+index 3ac3c7e..b111f10 100644
 --- a/control-ensayos/app.js
 +++ b/control-ensayos/app.js
 @@ -14,59 +14,64 @@ const PRIO_RANK={Urgent:0,High:1,Medium:2,Low:3};
@@ -1374,7 +1374,7 @@ index 3ac3c7e..5036631 100644
  }
  
  async function setDate(id,field,value){
-@@ -1099,25 +1137,1479 @@ async function setDate(id,field,value){
+@@ -1099,25 +1137,1481 @@ async function setDate(id,field,value){
    const patch={updated:nowIso()}; let msg='';
    if(field==='start'){
      if((t.start||'')===value) return;
@@ -1973,7 +1973,9 @@ index 3ac3c7e..5036631 100644
 +const smpOld=p=>{if(PREVIEW&&DEMO) return false; const ts=smpTestsOfPlr(p); return ts.length>0&&ts.every(x=>String(x.created||x.imported||'').slice(0,10)<SMP_SINCE)&&!S.samples.some(l=>(l.plrs||[]).includes(smpPlrKey(p)));};
 +const smpRecv=p=>S.samples.filter(l=>(l.plrs||[]).includes(smpPlrKey(p))).reduce((a,l)=>a+smpIn(l).length,0);
 +const smpNum=l=>+((String(l.code||'').match(/\d{5}/)||[0])[0]);
-+const smpNextSeq=()=>Math.max(+((S.cfg.samples||{}).seq)||0,0,...S.samples.map(smpNum))+1;
++/* The next QTS number follows the highest code that exists: deleting the last code created frees its number again.
++   (config.samples.seq is still written with each creation, but no longer read.) */
++const smpNextSeq=()=>Math.max(0,...S.samples.map(smpNum))+1;
 +const smpFmtCode=n=>`QTS-${String(n).padStart(5,'0')}`;
 +const smpLegacy=p=>/^FLT/i.test(p);
 +const smpWho=id=>id?(personById(id)?.nombre||id):'';
@@ -2861,7 +2863,7 @@ index 3ac3c7e..5036631 100644
  /* ---------- Events ---------- */
  function setView(v){S.view=v; S.q=''; try{localStorage.setItem(VIEW_KEY,v)}catch(e){} render(); window.scrollTo(0,0);}
  document.addEventListener('click',ev=>{
-@@ -1143,6 +2635,8 @@ document.addEventListener('click',ev=>{
+@@ -1143,6 +2637,8 @@ document.addEventListener('click',ev=>{
    else if(a==='export') exportXlsx();
    else if(a==='gh') openGh();
    else if(a==='gh-off'){disconnectGh(); dlg.close();}
@@ -2870,7 +2872,7 @@ index 3ac3c7e..5036631 100644
    else if(a==='sort'){const st=S.sort[t.dataset.table]; if(st.k===t.dataset.k) st.dir=-st.dir; else {st.k=t.dataset.k; st.dir=1;} render();}
    else if(a==='qst'){const s=t.dataset.s; S.qst=S.qst.includes(s)?S.qst.filter(x=>x!==s):[...S.qst,s]; try{localStorage.setItem('tl.qst',JSON.stringify(S.qst))}catch(e){} render();}
    else if(a==='occ-nav'){const dd=+t.dataset.d; S.occ.start=dd===0?mondayOf(todayMs()):(S.occ.start??mondayOf(todayMs()))+dd*7*DAY; render();}
-@@ -1178,7 +2672,7 @@ document.addEventListener('change',ev=>{
+@@ -1178,7 +2674,7 @@ document.addEventListener('change',ev=>{
  });
  document.addEventListener('submit',ev=>{ if(ev.target.id!=='dlg-form') return; ev.preventDefault();
    const b=ev.target.querySelector('button[type="submit"]'), label=b&&b.textContent; if(b&&b.disabled) return;
@@ -2879,7 +2881,7 @@ index 3ac3c7e..5036631 100644
    Promise.resolve(saveDialog()).finally(()=>{ if(b&&dlg.open&&dlg.dataset.kind!=='gh'){b.disabled=false; b.textContent=label;} }); });
  /* file drag and drop */
  const dzOf=ev=>ev.target.closest&&ev.target.closest('[data-dz]');
-@@ -1200,43 +2694,75 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1); if(VIE
+@@ -1200,43 +2696,75 @@ window.addEventListener('hashchange',()=>{const h=location.hash.slice(1); if(VIE
  /* ---------- Storage: one JSON file in the private data repository Polinya-LAB/lab-data (folder ensayos/) ----------
     Reading ensayos.json needs the key (token) of an account with read access; saving needs write access;
     every save is a commit. The key is shared with the durability pool app (same site, same browser storage). */
@@ -2965,7 +2967,7 @@ index 3ac3c7e..5036631 100644
      CAL.eq=JSON.parse(text).equipment||{}; CAL.err=null;
    }catch(err){CAL.err=err.code||'unavailable';}
    render();
-@@ -1260,19 +2786,21 @@ function emitAll(){ if(!local) return; for(const [col,set] of subs) for(const fn
+@@ -1260,19 +2788,21 @@ function emitAll(){ if(!local) return; for(const [col,set] of subs) for(const fn
  function recompute(){ local=applyOps(clone(remote.data||emptyData()),pendingOps.map(p=>p.op)); emitAll(); }
  function commitMessage(ops){
    const label=o=>{const d={...((remote.data||{})[o.col]||{})[o.id],...(o.data||{})};
@@ -2990,7 +2992,7 @@ index 3ac3c7e..5036631 100644
      if(res.ok){const j=await res.json(); Object.assign(remote,{data:next,sha:j.content.sha,etag:null}); return;}
      if(res.status!==409&&res.status!==422) throw httpError(res);
      await new Promise(r=>setTimeout(r,500+Math.random()*800));
-@@ -1282,7 +2810,8 @@ async function commitOps(ops){
+@@ -1282,7 +2812,8 @@ async function commitOps(ops){
  /* Writes show up at once on screen and are saved together, one commit per burst of changes. */
  function queueOp(op){
    return new Promise((res,rej)=>{
@@ -3000,7 +3002,7 @@ index 3ac3c7e..5036631 100644
      pendingOps.push({op,res,rej}); recompute();
      clearTimeout(flushTimer); flushTimer=setTimeout(flushOps,700);
    });
-@@ -1294,7 +2823,7 @@ async function flushOps(){
+@@ -1294,7 +2825,7 @@ async function flushOps(){
    GH.saving=true; renderGh();
    flushing=(async()=>{
      try{await commitOps(batch.map(b=>b.op)); batch.forEach(b=>b.res());}
@@ -3009,7 +3011,7 @@ index 3ac3c7e..5036631 100644
      finally{flushing=null; GH.saving=!!pendingOps.length; recompute(); renderGh();}
    })();
    return flushing;
-@@ -1308,66 +2837,203 @@ db={doc:docRef,collection:col=>({path:col,doc:id=>docRef(`${col}/${id||rid()}`),
+@@ -1308,66 +2839,203 @@ db={doc:docRef,collection:col=>({path:col,doc:id=>docRef(`${col}/${id||rid()}`),
  
  async function refresh(){
    if(pendingOps.length||flushing) return;
